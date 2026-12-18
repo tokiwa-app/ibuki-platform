@@ -14,7 +14,7 @@ export async function POST(request) {
         },
         body: new URLSearchParams({
           I_WORD1: '008016-000',
-          I_WORD2: '実際のパスワード',
+          I_WORD2: 'simooka0',
         }),
         cache: 'no-store',
         redirect: 'manual',
