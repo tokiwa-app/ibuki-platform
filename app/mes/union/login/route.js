@@ -205,45 +205,17 @@ export async function POST(request) {
     const printCookies =
       [...cookieMap.values()].join('; ');
 
-    // 検索結果から印刷用パラメータを取得
+
     const printParams = new URLSearchParams(searchParams);
 
-    for (const name of [
+    printParams.set(
       'HACHU_NO',
-      'CANSEL_NO',
-      'HACHU_CNT',
-      'CANSEL_CNT',
-    ]) {
-      const tags = searchHtml.match(/<input\b[^>]*>/gi) || [];
+      `'00000000','${targetNumber.substring(1, 9)}'`
+    );
 
-      const tag = tags.find(tag =>
-        new RegExp(
-          `\\bname=["']?${name}["'\\s>]`,
-          'i'
-        ).test(tag)
-      );
-
-      const value = tag?.match(
-        /\bvalue=(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
-      );
-
-      if (!value) {
-        return Response.json({
-          success: false,
-
-message: (searchHtml.match(
-  /.{0,100}(h_htyno|h_cansel|HACHU_CNT|CANSEL_CNT).{0,200}/gi
-) || []).slice(0, 20).join('\n'),
-
-        });
-      }
-
-      printParams.set(
-        name,
-        value[1] ?? value[2] ?? value[3] ?? ''
-      );
-    }
-
+    printParams.set('CANSEL_NO', "'00000000'");
+    printParams.set('HACHU_CNT', '1');
+    printParams.set('CANSEL_CNT', '0');
     printParams.set('nohin_list', targetNumber);
 
     const printBody =
