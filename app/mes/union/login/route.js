@@ -180,14 +180,105 @@ export async function POST(request) {
       'i'
     ).test(selectHtml);
 
-    const success = searchResponse.ok && found;
+    if (!searchResponse.ok || !found) {
+      return Response.json({
+        success: false,
+        message: '納品書検索失敗',
+      });
+    }
+
+    // 検索結果のCookieを反映
+    const cookieMap = new Map();
+
+    for (const cookie of [
+      ...aspCookies.split('; '),
+      ...searchResponse.headers.getSetCookie()
+        .map(cookie => cookie.split(';')[0]),
+    ]) {
+      const index = cookie.indexOf('=');
+
+      if (index > 0) {
+        cookieMap.set(cookie.slice(0, index), cookie);
+      }
+    }
+
+    const printCookies =
+      [...cookieMap.values()].join('; ');
+
+    // 検索結果から印刷用パラメータを取得
+    const printParams = new URLSearchParams(searchParams);
+
+    for (const name of [
+      'HACHU_NO',
+      'CANSEL_NO',
+      'HACHU_CNT',
+      'CANSEL_CNT',
+    ]) {
+      const tags = searchHtml.match(/<input\b[^>]*>/gi) || [];
+
+      const tag = tags.find(tag =>
+        new RegExp(
+          `\\bname=["']?${name}["'\\s>]`,
+          'i'
+        ).test(tag)
+      );
+
+      const value = tag?.match(
+        /\bvalue=(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i
+      );
+
+      if (!value) {
+        return Response.json({
+          success: false,
+          message: `印刷パラメータ取得失敗：${name}`,
+        });
+      }
+
+      printParams.set(
+        name,
+        value[1] ?? value[2] ?? value[3] ?? ''
+      );
+    }
+
+    printParams.set('nohin_list', targetNumber);
+
+    const printBody =
+      printParams.toString() +
+      '&%88%F3%8D%FC%8F%F3%8B%B5=%91S%82%C4' +
+      '&%93%60%95%5B%8E%ED%97%DE=%91S%82%C4' +
+      '&%88%F3%8D%FC%8C%60%8E%AE=%96%BE%8D%D7';
+
+    // 納品書PDF取得
+    const pdfResponse = await fetch(
+      'https://upc.artunion.co.jp:8002/upc_top/inet_tehai/nohinsho_print.asp',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Cookie': printCookies,
+          'Referer': invoiceUrl,
+          'Origin': 'https://upc.artunion.co.jp:8002',
+        },
+        body: printBody,
+        cache: 'no-store',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(30000),
+      }
+    );
+
+    const pdfBuffer = Buffer.from(
+      await pdfResponse.arrayBuffer()
+    );
+
+    const isPdf =
+      pdfResponse.ok &&
+      pdfBuffer.subarray(0, 5).toString() === '%PDF-';
 
     return Response.json({
-      success,
-      status: searchResponse.status,
-      message: success
-        ? `納品書検索成功：${orderNumber}`
-        : `納品書検索失敗：${orderNumber} (${searchResponse.status})`,
+      success: isPdf,
+      message: isPdf
+        ? `PDF取得成功：${pdfBuffer.length} bytes`
+        : `PDF取得失敗 (${pdfResponse.status})`,
     });
 
   } catch (error) {
