@@ -10,6 +10,12 @@ export default function UnionPage() {
     try {
       const res = await fetch('/mes/union/login', {
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          orderNumber: orderNumber.trim(),
+        }),
       });
 
       const data = await res.json();
