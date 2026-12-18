@@ -250,12 +250,22 @@ export async function POST(request) {
       pdfResponse.ok &&
       pdfBuffer.subarray(0, 5).toString() === '%PDF-';
 
-    return Response.json({
-      success: isPdf,
-      message: isPdf
-        ? `PDF取得成功：${pdfBuffer.length} bytes`
-        : `PDF取得失敗 (${pdfResponse.status})`,
+
+    if (!isPdf) {
+      return Response.json({
+        success: false,
+        message: `PDF取得失敗 (${pdfResponse.status})`,
+      });
+    }
+
+    return new Response(pdfBuffer, {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="invoice-${orderNumber}.pdf"`,
+        'Cache-Control': 'no-store',
+      },
     });
+
 
   } catch (error) {
     return Response.json(
