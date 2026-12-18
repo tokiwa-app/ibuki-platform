@@ -61,19 +61,58 @@ export async function POST(request) {
       /name=["']I_vc_SEQ_NO["'][^>]*value=["']([^"']+)["']/i
     )?.[1];
 
-    const success = menuResponse.ok && !!seqNo;
+    if (!menuResponse.ok || !seqNo) {
+      return Response.json({
+        success: false,
+        message: 'SEQ_NO取得失敗',
+      });
+    }
+
+    // 納品書検索画面へ接続
+    const invoiceResponse = await fetch(
+      'https://upc.artunion.co.jp:8002/upc_top/inet_tehai/nohinsho_list.asp',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Referer': 'https://union2.artunion.co.jp/uis/upc/inet_tehai.menu',
+          'Origin': 'https://union2.artunion.co.jp',
+        },
+        body: new URLSearchParams({
+          searchReq: '0',
+          I_vc_TRICODE: '008016',
+          I_vc_JIGCODE: '000',
+          I_vc_SEQ_NO: seqNo,
+          I_vc_WEB_FLG: '1',
+        }),
+        cache: 'no-store',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15000),
+      }
+    );
+
+    const invoiceHtml = new TextDecoder('shift_jis')
+      .decode(await invoiceResponse.arrayBuffer());
+
+    const success =
+      invoiceResponse.ok &&
+      invoiceHtml.includes('HACHUFromY') &&
+      invoiceHtml.includes('HACHUNOFrom');
 
     return Response.json({
       success,
-      status: menuResponse.status,
+      status: invoiceResponse.status,
       message: success
-        ? 'SEQ_NO取得成功'
-        : 'SEQ_NO取得失敗',
+        ? '納品書検索画面取得成功'
+        : `納品書検索画面取得失敗 (${invoiceResponse.status})`,
     });
 
-  } catch {
+  } catch (error) {
     return Response.json(
-      { success: false, message: '通信エラー' },
+      {
+        success: false,
+        message: `通信エラー: ${error.message}`,
+      },
       { status: 500 }
     );
   }
