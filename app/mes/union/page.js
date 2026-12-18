@@ -6,6 +6,19 @@ import { useState } from 'react';
 export default function UnionPage() {
   const [orderNumber, setOrderNumber] = useState('');
 
+  const handleClick = async () => {
+    try {
+      const res = await fetch('/mes/union/login', {
+        method: 'POST',
+      });
+
+      const data = await res.json();
+      alert(data.message);
+    } catch {
+      alert('通信エラー');
+    }
+  };
+
   return (
     <main style={{ padding: 32 }}>
       <h1>UNION管理</h1>
@@ -19,6 +32,7 @@ export default function UnionPage() {
       />
 
       <button
+        onClick={handleClick}
         disabled={!orderNumber.trim()}
         style={{ padding: '8px 16px', marginLeft: 8 }}
       >
