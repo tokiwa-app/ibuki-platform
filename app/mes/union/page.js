@@ -5,8 +5,18 @@ import { useState } from 'react';
 
 export default function UnionPage() {
   const [orderNumber, setOrderNumber] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleClick = async () => {
+    const pdfWindow = window.open('about:blank', '_blank');
+
+    if (!pdfWindow) {
+      alert('ポップアップを許可してください');
+      return;
+    }
+
+    setLoading(true);
+
     try {
       const res = await fetch('/mes/union/login', {
         method: 'POST',
@@ -18,10 +28,27 @@ export default function UnionPage() {
         }),
       });
 
-      const data = await res.json();
-      alert(data.message);
+      if (
+        res.ok &&
+        res.headers.get('content-type')?.includes('application/pdf')
+      ) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+
+        pdfWindow.location.href = url;
+
+        setTimeout(() => URL.revokeObjectURL(url), 300000);
+      } else {
+        pdfWindow.close();
+
+        const data = await res.json();
+        alert(data.message);
+      }
     } catch {
+      pdfWindow.close();
       alert('通信エラー');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -39,10 +66,10 @@ export default function UnionPage() {
 
       <button
         onClick={handleClick}
-        disabled={!orderNumber.trim()}
+        disabled={loading || !orderNumber.trim()}
         style={{ padding: '8px 16px', marginLeft: 8 }}
       >
-        納品書取得
+        {loading ? '取得中...' : '納品書取得'}
       </button>
     </main>
   );
