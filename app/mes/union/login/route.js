@@ -230,7 +230,10 @@ export async function POST(request) {
       if (!value) {
         return Response.json({
           success: false,
-          message: `印刷パラメータ取得失敗：${name}`,
+          message: `印刷パラメータ取得失敗：${name}\n` +
+          (searchHtml.match(/.{0,100}HACHU_NO.{0,200}/gi) || [])
+            .slice(0, 10)
+            .join('\n'),
         });
       }
 
